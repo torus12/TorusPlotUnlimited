@@ -75,12 +75,72 @@ SAMPLES: dict[str, dict] = {
         "groups. Try: Fisher's exact test, odds ratio.",
         "options": {"column_label": "Outcome"},
     },
+    # ---- research recipes (TorusPlot Studio). All values are synthetic and labelled as such.
+    "zeta_potential": {
+        "file": "zeta_potential.csv",
+        "kind": "column",
+        "title": "Zeta potential (mV)",
+        "description": "SYNTHETIC. Zeta potential (mV) of four nanoparticle surface chemistries; each value "
+        "is the mean of 3 runs on one independent batch (6 batches each). Try: Welch ANOVA, bar + points.",
+        "options": {},
+    },
+    "pdi": {
+        "file": "dls_pdi.csv",
+        "kind": "column",
+        "title": "Polydispersity index",
+        "description": "SYNTHETIC. DLS polydispersity index (PDI, unitless 0-1) of four synthesis methods, "
+        "6 independent batches each. PDI is bounded and often skewed: let the recommender check normality.",
+        "options": {},
+    },
+    "drug_release": {
+        "file": "drug_release.csv",
+        "kind": "xy",
+        "title": "Cumulative release (%)",
+        "description": "SYNTHETIC. Cumulative drug release (%) over 72 h for two formulations, 3 independent "
+        "release experiments each. Try: nonlinear regression (one-phase association), XY plot.",
+        "options": {"replicates": 3},
+    },
+    "calibration": {
+        "file": "calibration_curve.csv",
+        "kind": "xy",
+        "title": "Absorbance (a.u.)",
+        "description": "SYNTHETIC. Absorbance at 480 nm of drug standards (0-100 ug/mL), 3 technical "
+        "replicates per standard. Try: linear regression, XY plot.",
+        "options": {"replicates": 3},
+    },
+    "isotherm": {
+        "file": "adsorption_isotherm.csv",
+        "kind": "xy",
+        "title": "Adsorbed amount q (mg/g)",
+        "description": "SYNTHETIC. Equilibrium adsorption (mg/g) versus equilibrium concentration (mg/L) on a "
+        "mesoporous carrier, 3 replicates. Langmuir form = one-site specific binding (Bmax = q_max).",
+        "options": {"replicates": 3},
+    },
+    "tumor_growth": {
+        "file": "tumor_growth.csv",
+        "kind": "grouped",
+        "title": "Tumour volume (mm3)",
+        "description": "SYNTHETIC. Tumour volume (mm3) measured every 4 days in the same 5 animals per group "
+        "(each sub-column is one animal). Repeated measures: try the mixed-design ANOVA.",
+        "options": {"replicates": 5, "row_label": "Day", "column_label": "Treatment"},
+    },
+    "biodistribution": {
+        "file": "biodistribution.csv",
+        "kind": "grouped",
+        "title": "Uptake (%ID/g)",
+        "description": "SYNTHETIC. Organ uptake (% injected dose per gram) 24 h after injection of two "
+        "formulations, 4 animals each. Try: two-way ANOVA, grouped bars.",
+        "options": {"replicates": 4, "row_label": "Organ", "column_label": "Formulation"},
+    },
 }
+
+_SEEDS = {"nanoparticle_size": 11, "dose_response": 12, "cell_uptake": 13, "cell_uptake_cells": 14, "survival": 15,
+          "paired": 16, "contingency": 17, "zeta_potential": 18, "pdi": 19, "drug_release": 20, "calibration": 21,
+          "isotherm": 22, "tumor_growth": 23, "biodistribution": 24}
 
 
 def _frame(name: str) -> pd.DataFrame:
-    rng = np.random.default_rng({"nanoparticle_size": 11, "dose_response": 12, "cell_uptake": 13,
-                                 "cell_uptake_cells": 14, "survival": 15, "paired": 16, "contingency": 17}[name])
+    rng = np.random.default_rng(_SEEDS[name])
     if name == "nanoparticle_size":
         spec = [("Bulk mixing", 142.0, 14.0), ("Sonication", 121.0, 11.0), ("Extrusion", 104.0, 7.0), ("Microfluidic", 86.0, 5.0)]
         return pd.DataFrame({g: np.round(rng.normal(m, s, 8), 1) for g, m, s in spec})
@@ -128,6 +188,53 @@ def _frame(name: str) -> pd.DataFrame:
         return pd.DataFrame({"Before": np.round(before, 0), "After": np.round(after, 0)})
     if name == "contingency":
         return pd.DataFrame({"Group": ["Treated", "Control"], "Responder": [18, 7], "Non-responder": [6, 17]})
+    if name == "zeta_potential":
+        spec = [("Bare", -32.0, 2.6), ("PEGylated", -11.0, 1.8), ("Amine", 24.0, 3.4), ("Antibody", -6.0, 2.2)]
+        return pd.DataFrame({g: np.round(rng.normal(m, s, 6), 1) for g, m, s in spec})
+    if name == "pdi":
+        spec = [("Bulk mixing", 0.28, 0.06), ("Sonication", 0.21, 0.04), ("Extrusion", 0.12, 0.025),
+                ("Microfluidic", 0.08, 0.015)]
+        return pd.DataFrame({g: np.round(np.clip(rng.lognormal(np.log(m), s / m, 6), 0.01, 0.99), 3)
+                             for g, m, s in spec})
+    if name == "drug_release":
+        t = np.array([0.0, 1, 2, 4, 8, 12, 24, 48, 72])
+        data = {"Time (h)": t}
+        for label, plateau, k in [("Free drug", 96.0, 0.45), ("Nanoformulation", 82.0, 0.075)]:
+            for rep in range(3):
+                curve = plateau * (1 - np.exp(-k * t)) + rng.normal(0, 2.2, t.size)
+                data[f"{label}:{rep + 1}"] = np.round(np.clip(curve, 0, 100), 1)
+        return pd.DataFrame(data)
+    if name == "calibration":
+        c = np.array([0.0, 5, 10, 20, 40, 60, 80, 100])
+        data = {"Concentration (ug/mL)": c}
+        for rep in range(3):
+            data[f"Standard:{rep + 1}"] = np.round(0.041 + 0.0118 * c + rng.normal(0, 0.012, c.size), 3)
+        return pd.DataFrame(data)
+    if name == "isotherm":
+        ce = np.array([2.0, 5, 10, 20, 40, 80, 120, 200])
+        data = {"Ce (mg/L)": ce}
+        for rep in range(3):
+            q = 142.0 * ce / (18.0 + ce)
+            data[f"Carrier:{rep + 1}"] = np.round(q * rng.normal(1.0, 0.035, ce.size), 1)
+        return pd.DataFrame(data)
+    if name == "tumor_growth":
+        days = [0, 4, 8, 12, 16, 20]
+        data: dict[str, list] = {"Day": [f"Day {d}" for d in days]}
+        for label, rate in [("Vehicle", 0.115), ("Free drug", 0.085), ("Nano drug", 0.045)]:
+            for animal in range(5):
+                v0 = rng.normal(100.0, 12.0)
+                r = rate * rng.normal(1.0, 0.12)
+                data[f"{label}:{animal + 1}"] = [round(float(v0 * np.exp(r * d) * rng.normal(1.0, 0.05)), 0)
+                                                for d in days]
+        return pd.DataFrame(data)
+    if name == "biodistribution":
+        organs = ["Liver", "Spleen", "Kidney", "Lung", "Tumour"]
+        forms = [("Free drug", [9.0, 4.0, 12.0, 3.0, 1.6]), ("Nanoformulation", [21.0, 14.0, 4.5, 2.5, 6.8])]
+        data = {"Organ": organs}
+        for label, means in forms:
+            for animal in range(4):
+                data[f"{label}:{animal + 1}"] = [round(float(rng.lognormal(np.log(m), 0.18)), 2) for m in means]
+        return pd.DataFrame(data)
     raise KeyError(f"Unknown sample '{name}'. Available: {list(SAMPLES)}")
 
 
