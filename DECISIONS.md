@@ -350,3 +350,201 @@ Every decision made autonomously during the build is logged here:
 - **Reason:** the default install now has no LGPL component beyond the GCC runtime libraries
   inside NumPy/SciPy (D-007), which have no alternative. Users who want the MCP server opt
   in knowingly; the finding is recorded in `tools/license_overrides.yaml`.
+
+---
+
+# TorusPlot Studio for Windows (desktop upgrade, version 0.2.0)
+
+## D-032 Desktop shell: pywebview on the system WebView2, not Tauri or Electron
+- **Decision:** The desktop app is one Python process: pywebview 6.2 (BSD-3-Clause) opens a
+  native window hosting Microsoft Edge WebView2 through .NET WinForms (pythonnet). The
+  interface is React 19 + TypeScript, compiled by Vite into one self-contained
+  `torusplot/desktop/web/index.html` loaded from disk (`file://`, strict CSP, no network).
+  PyInstaller freezes it; Inno Setup installs it.
+- **Alternatives:** Tauri (the brief's preference) and Electron (its fallback).
+- **Reason:** the validated engine is Python. With Tauri or Electron it would run as a second
+  "sidecar" process frozen separately and reached over a local socket or stdio: two
+  bundlers, a start-up handshake, a local port or pipe to secure, and two processes to keep
+  alive. Tauri also needs a Rust toolchain that this build PC does not have; Electron adds a
+  private Chromium (~150-200 MB) on top of the frozen Python stack. pywebview calls the engine
+  in-process (no port at all) and uses the WebView2 runtime that Windows 11 ships, so the
+  installer is ~79 MB. Qt was not used (licensing, as the brief requires). The trade-off,
+  dependence on the system WebView2 runtime, is handled in D-045.
+
+## D-033 One narrow, allowlisted command surface (IPC)
+- **Decision:** JavaScript sees exactly one method, `Bridge.call(method, params)`.
+  `DesktopAPI.dispatch` accepts only the 49 names registered with `@rpc`, matching
+  `^[a-z]+\.[a-z_]+$`; params must be a JSON object whose keys are lower-case identifiers.
+  Replies are a fixed envelope (`ok/result/dirty/history` or `ok:false/error{message,kind}`).
+  Unexpected exceptions return a reference number; the traceback goes only to the log file,
+  with stored API keys redacted.
+- **No file paths from the interface.** The backend opens native dialogs itself and only reads
+  or writes what the user picked there, or its own folders; recent projects are referenced
+  by index. The dev preview server (D-047) replaces dialogs by a sandbox folder.
+- **Tests:** `tests/desktop/test_api.py` (unregistered and private methods, malformed params,
+  traceback hiding, key redaction).
+
+## D-034 Live artboard from sanitised SVG
+- **Decision:** the canvas shows the engine's own SVG (the same renderer as every export), with
+  text as outlines so it looks identical without installed fonts. Before it reaches the DOM it
+  passes an allowlist sanitiser (`torusplot/desktop/svg.py`): no scripts, `foreignObject`,
+  `<style>`, event handlers, external or `javascript:` links; only internal references and
+  inline PNG/JPEG data; every id prefixed; entity declarations rejected. Semantic element ids
+  (`bar-<group>`, `x-label`, `bracket-1` ...) are kept as `data-gid`, so clicking a mark selects
+  the matching inspector section. Exports keep editable text (SVG text, PDF Type 42 fonts).
+
+## D-035 AI and design variants are proposals; science is locked
+- **Decision:** "Design directions" (4, 6 or 8) are deterministic restylings (preset, palette,
+  point layout, fills, grid) that work with no AI at all. A fingerprint of everything with
+  scientific meaning - data binding, plot type, error-bar kind, axis scales and limits,
+  every statistics annotation, fitted-curve result IDs - must be identical in each variant
+  (`assert_same_science`), or the variant is discarded. AI answers (configured provider,
+  offline demo, or an answer pasted from any chatbot) are validated against the spec schema,
+  cannot rebind data or reference unknown results, and are shown as a before/after preview.
+  Nothing changes until the user clicks Apply (one undo step) or Save as new.
+- **Disclosure:** the Lab says exactly what is sent (table names, column/group names and sizes,
+  the figure spec; never data values or results). AI is off by default; providers are
+  bring-your-own-key (Gemini, Anthropic, OpenAI-compatible) or local Ollama; the offline demo
+  uses recorded answers and is labelled as such.
+
+## D-036 Undo/redo covers design; data and statistics are append-only
+- **Decision:** figure and composition edits are snapshotted (100 steps, labelled). Tables and
+  results are not undoable: results are never edited or deleted; replacing a table needs
+  confirmation and marks every result computed on it STALE (shown in the explorer, the result
+  view, preflight and the provenance file). Running an analysis on approximate (digitised)
+  data and choosing a method other than the recommended one both ask for confirmation.
+  Outliers are flagged by the outlier analyses, never removed.
+
+## D-037 Where the app keeps things; autosave and recovery
+- **Decision:** settings and encrypted keys in `%APPDATA%\TorusPlot`, autosave, logs and the
+  WebView2 profile in `%LOCALAPPDATA%\TorusPlot`, projects and exports default to
+  `Documents\TorusPlot` (the real Documents folder, via the Known Folder API, so OneDrive
+  redirection works). A `portable.txt` beside the EXE switches to `<app>\data\...`
+  (the portable zip ships with it). Unsaved work is autosaved every 20 s and on close to a
+  recovery file that the Home screen offers on the next start; saving clears it. Projects
+  are written atomically.
+
+## D-038 API keys: Windows DPAPI, never in the interface or logs
+- **Decision:** keys typed in Settings are encrypted with DPAPI for the current Windows user
+  (`keys.dat`), never returned to the interface (it only learns "a key is stored"), and
+  redacted from logs and error messages. Environment variables (`GEMINI_API_KEY` ...) still
+  work. A key cannot be decrypted on another PC or by another user (documented).
+
+## D-039 Preflight before export
+- **Decision:** checks on the rendered figure: physical size vs journal widths, smallest text
+  (5 pt), overlapping or clipped labels (measured from rendered text extents), bar axes that do
+  not start at zero or are logarithmic, stale statistics, approximate (digitised) data, palette
+  not on the verified colour-blind-safe list, axis titles without units, inconsistent fonts or
+  presets across panels, render warnings; plus the export guarantees. Fails and warnings are
+  explained; export is never blocked.
+
+## D-040 Research recipes with clearly synthetic data
+- **Decision:** 14 recipes (characterisation, formulation, materials, assays, biology, in vivo,
+  clinical) load a synthetic sample, state what an independent replicate is, ask the
+  recommender, and suggest the figure type. Seven synthetic samples were added (zeta
+  potential, PDI, drug release, calibration, adsorption isotherm, tumour growth,
+  biodistribution); every one is labelled SYNTHETIC in the app and in `examples/`. A recipe
+  never runs a test by itself.
+
+## D-041 Brand and design system from the supplied visual assets
+- **Decision:** synthesised from `TorusPlot_Visual_Assets.zip`: the tilted-torus mark with the
+  teal-blue-violet gradient (`#54E8D4 -> #4F8FFF -> #BD79FF`) and four-point trend line as app
+  icon (multi-resolution ICO 16-256 px), the "Graphite" dark theme (`#101218` / `#1B1F29`,
+  accent `#7DDECF`) and "Porcelain" light theme (`#F6F5F1` / `#FFFFFF`, ink `#20242B`), Inter
+  typography, and the studio layout (top mode bar, explorer, artboard, inspector). Modes:
+  Data, Analyze, Studio, AI Lab, Compose, Export, plus Home. No third-party logos or
+  unlicensed artwork; Inter is OFL-1.1. No trademark clearance is claimed.
+
+## D-042 Window size from the real work area
+- **Decision:** the first window size is computed from the monitor's work area in logical
+  pixels (DPI-aware), at most 1440 x 900 and never larger than the screen minus a margin; the
+  minimum size adapts to small or high-scaling screens. Found when a 1920 x 1080 display at
+  150 % scaling (1280 x 672 logical work area) cut off the window.
+
+## D-043 Packaging: PyInstaller one-folder, self-tested, Inno Setup, unsigned
+- **Decision:** one-folder, windowed (no console), UPX off (fewer antivirus false positives),
+  icon and version resource embedded. The build refuses to produce deliverables unless the
+  frozen EXE passes its own headless self-test (`TorusPlot.exe --self-test`, 20 steps from
+  statistics to export to the WebView2 bridge). Inno Setup: per-user install by default (no
+  admin rights; all-users optional), Start-menu shortcut, optional desktop shortcut, `.tplot`
+  association (optional task), clean uninstall that keeps user data, upgrade in place (same
+  AppId; the old `_internal` folder is replaced). Matplotlib's file writers (SVG/PDF/PS) are
+  loaded by name at save time and had to be declared; the self-test found this.
+- **Window smoke test.** The headless self-test cannot see start-up failures of the window
+  itself. Build 4 passed it, installed cleanly and then failed to open: pruning pywebview's
+  `runtimes/win-arm64` and `win-x86` folders (to save space) breaks it, because pywebview adds
+  all three architecture folders to the DLL path on import and raises "Cannot find
+  win-arm64". The folders are kept, start-up failures now end in a plain message box and
+  exit code instead of a hung process, and every build must also pass
+  `TorusPlot.exe --smoke-test` (opens the real window with a temporary profile and waits for
+  the interface to connect to the engine).
+- **Not signed.** There is no code-signing certificate. Nothing in the app, installer or docs
+  claims otherwise; RELEASE.md explains SmartScreen and how to sign.
+
+## D-044 Redistribution licensing of the frozen app
+- **Decision:** unlike the Python install (D-007), the Windows installer redistributes the
+  bundled packages. Therefore: (1) `requirements-desktop.txt` (pywebview and its closure) is
+  part of the license gate; (2) build tools whose files are embedded are reviewed explicitly
+  (`build_tools`: PyInstaller bootloader under its Bootloader Exception, run-time hooks
+  Apache-2.0); (3) `tools/bundle_licenses.py` traces every collected file to its package and
+  fails the build if anything is unchecked or unattributable; (4) every bundled package's
+  license texts, the Python license, the Microsoft WebView2 SDK notice (BSD-3-Clause, read
+  from the NuGet license page) and the npm packages compiled into the interface (React, MIT)
+  ship in `licenses\`, and its index gives the PyPI source address of every bundled package
+  version (MPL-2.0 section 3.2 for certifi); (5) optional code paths that would pull in extra packages
+  (cryptography, pywin32, Pygments, setuptools) are excluded and the self-test proves the app
+  works without them.
+- **GCC/LGPL finding:** on Windows x64 the NumPy/SciPy wheels contain OpenBLAS (BSD) and the GCC
+  runtime library under the GCC Runtime Library Exception, and **no** LGPL `libquadmath` (that
+  is in the Linux wheels). The one-folder layout keeps every DLL a separate, replaceable file.
+- **Not legal advice;** the findings and sources are recorded so counsel can review them.
+
+## D-045 WebView2 runtime: detected, explained, not bundled by default
+- **Decision:** the app needs the Evergreen WebView2 runtime (in Windows 11; on most updated
+  Windows 10 PCs) and .NET Framework 4.6.2+. The installer checks the documented registry keys
+  and explains on the Ready page how to get the runtime if it is missing; the app checks again
+  at start-up and shows a clear message instead of letting pywebview fall back to the retired
+  Internet Explorer engine. The installer script bundles Microsoft's bootstrapper automatically
+  when `desktop/installer/redist/MicrosoftEdgeWebview2Setup.exe` exists.
+- **Not done:** that file was not downloaded (third-party executables need the owner's
+  approval). A fixed-version runtime (>250 MB, self-maintained security updates) was rejected.
+
+## D-046 Version 0.2.0; the Streamlit app stays as a fallback
+- **Decision:** the desktop app is 0.2.0 (package, interface and installer share the
+  version). The Streamlit browser app, its launcher and tests are unchanged and remain a
+  supported fallback until desktop parity is confirmed on users' PCs (see the parity matrix
+  in `docs/desktop/PARITY.md`). The Streamlit stack is excluded from the desktop bundle.
+
+## D-047 Development preview server (not shipped)
+- **Decision:** `tools/desktop_dev_server.py` serves the built interface and the same command
+  envelope over HTTP for design review in a normal browser. It binds to 127.0.0.1 only,
+  rejects non-loopback Host headers (DNS rebinding), requires a per-run token header, caps
+  request size and replaces native dialogs by a sandbox folder. It is excluded from the
+  installer. Tested in `tests/desktop/test_paths_recipes_devserver.py`.
+
+## D-048 Fixes from the final full-suite run of the desktop branch
+- **Grubbs' test, tiny values.** A property test found that for values such as
+  `[0, 0, 4e-211]` the squared deviations underflow, the SD becomes 0 and G becomes infinite.
+  G is scale-free, so it is now computed from deviations divided by the largest deviation; the
+  SD reported is rescaled back. Results for ordinary data are unchanged (all Grubbs tests,
+  including the published examples, pass).
+- **Palette name.** The design-asset palette "Nature Editorial" contains a journal's name, which
+  the trademark test forbids in product names; it ships as "Field Editorial" (same colours).
+- **License gate.** PyInstaller and pyinstaller-hooks-contrib now have ordinary
+  `bundled_review` entries (their wheels mention the GPL) instead of being exempt, and the
+  generated notices list build tools in their own section, so the runtime table stays free
+  of copyleft licences by construction.
+
+## D-049 Start-up order: .NET first, then the engine thread (fixes a warm-start hang)
+- **Finding:** after the upgrade test, a normal start with the real profile hung with no window.
+  The start-up watchdog's thread dump showed the main thread inside pythonnet's .NET start-up
+  (`clr_loader`) and the engine thread importing a Matplotlib native extension at the same
+  moment; neither progressed. Ten scripted warm launches of that build: 4 hung. The build's
+  smoke test had passed because it always used a brand-new profile: the font-cache rebuild
+  on a cold start shifts the timing so the two never overlapped.
+- **Decision:** `app.main` imports pywebview's WinForms backend (which starts .NET and loads
+  the WinForms and WebView2 assemblies) on the main thread before the engine thread starts
+  importing NumPy/SciPy/Matplotlib. The window still appears in under 2 s.
+- **Guard:** the build's window smoke test now launches the frozen app 8 times on one shared
+  profile (one cold start, seven warm starts); a launch that does not connect in time fails
+  the build. Install testing adds 10 scripted warm launches of the installed copy.
