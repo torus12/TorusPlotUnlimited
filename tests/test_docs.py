@@ -28,7 +28,8 @@ ALLOWED_TO_NAME = {"docs/REFERENCE_NOTES.md", "DECISIONS.md", "FINAL_REPORT.md",
                    "tools/build_user_guide.py", "docs/COMMERCIAL_RELEASE_CHECKLIST.md",
                    "docs/audit/LICENSE_AUDIT_REPORT.md", "tests/audit/test_stats_audit_part1.py",
                    "tests/audit/test_stats_audit_part2.py",
-                   "tests/stats/test_registry_integration.py", "tests/plot/test_styles_palettes.py"}
+                   "tests/stats/test_registry_integration.py", "tests/plot/test_styles_palettes.py",
+                   "tests/desktop/test_paths_recipes_devserver.py"}
 TEXT_SUFFIXES = {".py", ".md", ".yaml", ".yml", ".toml", ".txt", ".bat", ".sh", ".svg", ".json", ".js", ".csv", ".cfg"}
 
 

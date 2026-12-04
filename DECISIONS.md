@@ -548,3 +548,17 @@ Every decision made autonomously during the build is logged here:
 - **Guard:** the build's window smoke test now launches the frozen app 8 times on one shared
   profile (one cold start, seven warm starts); a launch that does not connect in time fails
   the build. Install testing adds 10 scripted warm launches of the installed copy.
+
+## D-050 First CI run of the desktop branch: pip-licenses 6 and a self-matching test
+- **Finding:** CI on `desktop-studio-0.2.0` failed in all four jobs. (1) Three jobs installed
+  pip-licenses 6.0.1 (released after the last green run; `requirements-dev.txt` allowed any
+  `>=5`). Version 6 reports the license name followed by the full license text (for example
+  `BSD License; Copyright (c) ...`), so the gate's allowlist and the exact `license_reported`
+  matches in `tools/license_overrides.yaml` no longer matched; the job that resolved 5.5.5
+  passed the gate. `main` would fail the same way. (2) The new desktop trademark test lists the
+  banned words, so the repository-wide test flagged its file. It passed locally because that
+  test scans `git ls-files` and the file was not yet committed when the suite ran.
+- **Decision:** `pip-licenses>=5,<6` (the version the gate and its overrides were verified
+  with), and the desktop test file joins the other test files allowed to name those products.
+  Neither change relaxes the license policy or removes a check. Supporting pip-licenses 6 means
+  parsing its new output and re-verifying every override, which is separate work.
