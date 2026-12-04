@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -134,7 +135,13 @@ class Project:
                 write(name, files[name])
             write("results.json", json.dumps(results, indent=1, sort_keys=True, allow_nan=True))
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(buffer.getvalue())
+        # Write next to the target, then swap: a crash or full disk never leaves a half-written project.
+        tmp = path.with_name(path.name + ".saving")
+        try:
+            tmp.write_bytes(buffer.getvalue())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
         return path
 
     # ------------------------------------------------------------------- load

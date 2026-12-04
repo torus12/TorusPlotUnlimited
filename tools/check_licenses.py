@@ -28,6 +28,11 @@ It also checks three things that package metadata alone cannot show:
   human review must be recorded under ``bundled_review`` in the overrides file.
 * **Optional extras.** ``requirements-ai.txt`` and ``requirements-mcp.txt`` are checked
   whenever their packages are installed, and their lock file is covered like the main one.
+* **The Windows desktop app.** ``requirements-desktop.txt`` (pywebview and what it pulls in) is
+  frozen into the installer, so it is checked like the runtime whenever it is installed. Build
+  tools whose files end up inside TorusPlot.exe (the PyInstaller bootloader and run-time hooks)
+  must match the reviewed entries under ``build_tools``. ``tools/build_desktop.py`` then checks
+  that every distribution actually found inside the frozen app passed this gate.
 
 Usage::
 
@@ -51,6 +56,8 @@ REQUIREMENTS = ROOT / "requirements.txt"
 OPTIONAL_REQUIREMENTS = [ROOT / "requirements-ai.txt", ROOT / "requirements-mcp.txt"]
 LOCK = ROOT / "requirements-lock.txt"
 OPTIONAL_LOCK = ROOT / "requirements-optional-lock.txt"
+#: The Windows desktop app: frozen into the installer, i.e. redistributed.
+DESKTOP_REQUIREMENTS = ROOT / "requirements-desktop.txt"
 OVERRIDES = ROOT / "tools" / "license_overrides.yaml"
 NOTICES = ROOT / "THIRD_PARTY_NOTICES.md"
 
@@ -259,7 +266,8 @@ def evaluate(license_text: str) -> tuple[bool, str]:
     return False, "; ".join(dict.fromkeys(reasons)) or "could not parse license"
 
 
-def _rows_for(roots: list[str], overrides: dict[str, dict], optional: bool = False) -> tuple[list[dict], list[str]]:
+def _rows_for(roots: list[str], overrides: dict[str, dict], optional: bool = False,
+              group: str = "core") -> tuple[list[dict], list[str]]:
     closure, missing = runtime_closure(roots)
     info = pip_licenses(sorted(closure)) if closure else {}
     rows = []
@@ -294,6 +302,7 @@ def _rows_for(roots: list[str], overrides: dict[str, dict], optional: bool = Fal
                 "reason": reason,
                 "direct": name in roots,
                 "optional": optional,
+                "group": "optional" if optional else group,
                 "override_source": note,
             }
         )
@@ -320,6 +329,31 @@ def check() -> tuple[list[dict], list[str]]:
             if r["key"] not in seen:
                 rows.append(r)
                 seen.add(r["key"])
+
+    # desktop app (frozen into the installer): checked whenever pywebview is installed
+    if DESKTOP_REQUIREMENTS.exists():
+        desk_rows, _ = _rows_for(read_requirement_names(DESKTOP_REQUIREMENTS), overrides, group="desktop")
+        for r in desk_rows:
+            if r["key"] not in seen:
+                rows.append(r)
+                seen.add(r["key"])
+
+    # build tools whose files are embedded in TorusPlot.exe: must match the recorded review
+    for name, entry in sorted(load_section("build_tools").items()):
+        try:
+            meta = metadata.metadata(name)
+        except metadata.PackageNotFoundError:
+            continue  # only needed on the machine that builds the installer
+        reported = (meta.get("License") or "").strip()
+        ok = bool(entry.get("source_url") and entry.get("shipped")) and reported == str(entry.get("license_reported", "")).strip()
+        rows.append({"name": meta.get("Name", name), "key": name, "version": meta.get("Version", "?"), "ok": ok,
+                     "reason": "reviewed build tool (only exception-covered files are embedded)" if ok else
+                     "build tool license changed or review incomplete: re-verify build_tools in tools/license_overrides.yaml",
+                     "license": "GPL-2.0-or-later WITH Bootloader-exception; run-time hooks Apache-2.0"
+                     if name == "pyinstaller" else "GPL-2.0-or-later (build hooks, not shipped); run-time hooks Apache-2.0",
+                     "url": str(entry.get("source_url", "")), "direct": False, "optional": False, "group": "build",
+                     "override_source": str(entry.get("source_url", ""))})
+        seen.add(name)
 
     # lock files: every pinned package (any platform) must be covered
     platform = load_section("platform_packages")
@@ -362,9 +396,19 @@ def write_notices(rows: list[dict]) -> None:
         "# Third-Party Notices",
         "",
         "TorusPlot (Copyright (c) 2026 Torus Washington LLC) uses the open-source packages",
-        "below at runtime. They are installed from PyPI by the launcher; TorusPlot does not",
-        "modify or redistribute them. Each package remains under its own license, and each",
-        "installed package carries its own license text in its `*.dist-info` folder.",
+        "below, unmodified. Each package remains under its own license. TorusPlot is distributed",
+        "in two ways, with different duties:",
+        "",
+        "* **Python install (launcher / browser app).** The packages are installed from PyPI onto",
+        "  the user's computer; TorusPlot does not redistribute them. Each installed package carries",
+        "  its own license text in its `*.dist-info` folder.",
+        "* **TorusPlot Studio for Windows (installer and portable zip).** PyInstaller freezes the",
+        "  packages the desktop app imports (the *runtime* and *desktop app* packages below, minus the",
+        "  Streamlit web stack), the Python runtime and a few build-tool files into the app, so they",
+        "  ARE redistributed; the exact list is the app's `licenses/README.txt`. `tools/bundle_licenses.py` (run by",
+        "  `tools/build_desktop.py`) traces every bundled file to its package, fails the build if",
+        "  any package did not pass this license gate, and copies every bundled package's license",
+        "  texts into the app's `licenses` folder (index: `licenses/README.txt`).",
         "",
         "This file is generated by `python tools/check_licenses.py --notices`. Versions are the",
         "ones pinned in `requirements-lock.txt` (and `requirements-optional-lock.txt` for the",
@@ -381,12 +425,33 @@ def write_notices(rows: list[dict]) -> None:
     def role(r: dict) -> str:
         if r.get("optional"):
             return "optional extra (requirements-ai.txt / requirements-mcp.txt; not installed by default)"
-        return "direct dependency" if r["direct"] else "transitive"
+        if r.get("group") == "desktop":
+            return "desktop app (requirements-desktop.txt; frozen into the Windows installer)"
+        return "runtime, direct dependency" if r["direct"] else "runtime, transitive"
 
-    for r in rows:
+    def row_line(r: dict) -> str:
         url = r["url"] or f"https://pypi.org/project/{r['name']}/"
         version = ", ".join(pins.get(r["key"], [])) or r["version"]
-        lines.append(f"| {r['name']} | {version} | {r['license']} | {url} | {role(r)} |")
+        return f"| {r['name']} | {version} | {r['license']} | {url} | {role(r) if r.get('group') != 'build' else 'build tool'} |"
+
+    lines += [row_line(r) for r in rows if r.get("group") != "build"]
+    build = [r for r in rows if r.get("group") == "build"]
+    if build:
+        lines += [
+            "",
+            "## Build tools with files embedded in the Windows app",
+            "",
+            "These tools (`requirements-desktop-build.txt`) run only on the build machine. The app",
+            "contains just the parts their licenses release for that purpose, unmodified:",
+            "PyInstaller's bootloader and loader (GPL-2.0-or-later WITH the Bootloader Exception,",
+            "which permits distribution in any program) and run-time hooks (Apache-2.0). Their license",
+            "texts are in the app's `licenses` folder; review in `tools/license_overrides.yaml`",
+            "(`build_tools`, `bundled_review`).",
+            "",
+            "| Package | Version(s) | License | URL | Role |",
+            "|---|---|---|---|---|",
+            *[row_line(r) for r in build],
+        ]
     reviews = load_section("bundled_review")
     lines += [
         "",
@@ -405,10 +470,32 @@ def write_notices(rows: list[dict]) -> None:
         lines.append(f"| {name} | {finding} |")
     lines += [
         "",
-        "TorusPlot does not ship any of these files: they are downloaded from PyPI onto the",
-        "user's computer by the launcher. See DECISIONS.md (D-007) and",
-        "docs/COMMERCIAL_RELEASE_CHECKLIST.md for what changes if TorusPlot is ever distributed",
-        "as a single frozen installer that bundles the wheels.",
+        "The Python install does not ship these files (they are downloaded from PyPI). The Windows",
+        "desktop app redistributes the bundled ones unmodified, as separate files in a one-folder",
+        "build, so every shared library stays separately replaceable. On Windows x64 the NumPy and",
+        "SciPy wheels contain OpenBLAS (BSD-3-Clause) and the GCC runtime library under",
+        "GPL-3.0-or-later WITH GCC-exception-3.1 (the exception permits distribution with programs",
+        "under any license) and no LGPL component. See DECISIONS.md (D-007, D-044).",
+        "",
+        "## Windows desktop app: other redistributed components",
+        "",
+        "| Component | License | Notes |",
+        "|---|---|---|",
+        "| Python 3.11 runtime (python311.dll, standard library) | PSF-2.0 | `licenses/Python-*/LICENSE.txt` |",
+        "| Microsoft WebView2 SDK DLLs (Microsoft.Web.WebView2.Core/WinForms, WebView2Loader) | "
+        "BSD-3-Clause, Copyright (C) Microsoft Corporation | Shipped inside pywebview; notice in "
+        "`licenses/Microsoft-WebView2-SDK.txt` |",
+        "| Microsoft Visual C++ runtime DLLs (VCRUNTIME140*, MSVCP140*) | Visual C++ Redistributable "
+        "terms (Distributable Code) | Shipped by Python and by the wheels |",
+        "| PyInstaller bootloader and loader modules | GPL-2.0-or-later WITH Bootloader exception | "
+        "The exception permits distribution with programs under any license; unmodified |",
+        "| PyInstaller run-time hooks (PyInstaller and pyinstaller-hooks-contrib) | Apache-2.0 | Unmodified |",
+        "| React, React DOM, scheduler (compiled into the interface file) | MIT | `licenses/npm-*` |",
+        "| Inter typeface (subset to WOFF for the interface) | OFL-1.1 (no Reserved Font Name) | "
+        "`torusplot/plot/fonts/Inter/OFL.txt` |",
+        "",
+        "The Microsoft Edge WebView2 Runtime is not part of TorusPlot Studio: it ships with",
+        "Windows 11 and is installed from Microsoft on Windows 10 (docs/desktop/WEBVIEW2.md).",
         "",
         "## Bundled fonts",
         "",

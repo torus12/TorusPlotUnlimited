@@ -1,0 +1,11 @@
+# Desktop app (TorusPlot Studio for Windows): runtime packages added on top of requirements.txt.
+# These are FROZEN INTO the installer by PyInstaller, so they are redistributed: every package
+# here and everything it pulls in must pass tools/check_licenses.py, and their license texts
+# are copied into the app's "licenses" folder by tools/build_desktop.py.
+#
+#   pip install -r requirements.txt -r requirements-desktop.txt -r requirements-desktop-build.txt
+#
+# pywebview (BSD-3-Clause) shows the interface in Microsoft Edge WebView2; on Windows it pulls in
+# pythonnet (MIT) and clr_loader (MIT) for the .NET WinForms host, plus proxy_tools and bottle (MIT).
+# It also carries Microsoft's WebView2 SDK DLLs (BSD-3-Clause, Microsoft); see THIRD_PARTY_NOTICES.md.
+pywebview>=6.2,<7

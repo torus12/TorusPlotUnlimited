@@ -29,6 +29,12 @@ PALETTES: dict[str, list[str]] = {
     "Classic Lab": ["#1A1A1A", "#8C8C8C", "#D0D0D0", "#FFFFFF", "#4D4D4D", "#B3B3B3"],
     "Grayscale": ["#222222", "#555555", "#888888", "#AAAAAA", "#CCCCCC", "#E5E5E5"],
     "Blue-Orange": ["#1F5FA8", "#F28E2B", "#7FB3E6", "#FFBE7D", "#0B3C6F", "#B85C00"],
+    # TorusPlot Studio palettes (original colour sets from the Studio design system).
+    "Signature": ["#258B8C", "#69B6CE", "#777DC5", "#B68CB8", "#E6AC8C"],
+    "Field Editorial": ["#354C5C", "#678D77", "#C6A374", "#AF7776", "#9593B0"],
+    "Nanomedicine": ["#416F98", "#53A8B6", "#77BFA4", "#E5B46B", "#D97D88"],
+    "Pastel": ["#A3C9BE", "#A8BCE3", "#D9B4CD", "#E7CCA2", "#B6B8D8"],
+    "Metabolic": ["#264653", "#2A9D8F", "#E9C46A", "#F4A261", "#E76F51"],
 }
 
 #: Palettes whose colours all stay distinguishable (CIE76 Delta-E >= 10 between every pair) for

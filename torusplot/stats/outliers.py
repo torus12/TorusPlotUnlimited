@@ -126,10 +126,14 @@ def grubbs_p_value(g: float, n: int, *, two_sided: bool = True) -> float:
 def _grubbs_step(arr: np.ndarray, alpha: float) -> dict[str, Any]:
     n = int(arr.size)
     mean = float(arr.mean())
-    sd = float(arr.std(ddof=1))
     dev = np.abs(arr - mean)
     pos = int(np.argmax(dev))
-    g = float(dev[pos] / sd)
+    # G is scale-free: work with deviations divided by the largest one, so the squares in the
+    # SD cannot underflow for tiny values (e.g. [0, 0, 4e-211] would otherwise give SD 0, G inf).
+    top = float(dev[pos])
+    unit_sd = float(np.std((arr - mean) / top, ddof=1)) if top > 0 else 0.0
+    sd = top * unit_sd
+    g = 1.0 / unit_sd if unit_sd > 0 else float("nan")
     crit = grubbs_critical_value(n, alpha)
     return {"n": n, "mean": mean, "sd": sd, "position": pos, "value": float(arr[pos]), "g": g,
             "g_critical": crit, "p_value": grubbs_p_value(g, n), "is_outlier": bool(g > crit)}

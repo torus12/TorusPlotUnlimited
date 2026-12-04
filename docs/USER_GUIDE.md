@@ -2792,6 +2792,11 @@ when their colour distance (CIE76 Delta-E) is at least 10 after the simulation.
 | Classic Lab | 6 | yes | yes | yes |
 | Grayscale | 6 | yes | no | yes |
 | Blue-Orange | 6 | yes | yes | no |
+| Signature | 5 | no | no | no |
+| Field Editorial | 5 | no | no | no |
+| Nanomedicine | 5 | yes | yes | no |
+| Pastel | 5 | no | no | no |
+| Metabolic | 5 | no | no | no |
 | viridis | any | yes | (gradient) | yes |
 | magma | any | yes | (gradient) | yes |
 | plasma | any | yes | (gradient) | yes |

@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last updated: 2026-11-13. Remote: https://github.com/torus12/TorusPlotUnlimited (branch `main`).
+Last updated: 2026-12-04. Remote: https://github.com/torus12/TorusPlotUnlimited (branch `main`).
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -14,6 +14,7 @@ Last updated: 2026-11-13. Remote: https://github.com/torus12/TorusPlotUnlimited 
 | M7 | MCP server | done (optional extra) |
 | M8 | Documentation | done |
 | M9 | Final audit + FINAL_REPORT.md | done |
+| M10 | TorusPlot Studio for Windows 0.2.0: desktop shell, React interface, installer, portable zip, install tests | done on the build PC (unsigned; clean-PC test outstanding, see OUTSTANDING.md) |
 
 Final verification: 2,069 tests pass in a fresh environment built from the lock file;
 ruff clean; license gate and lock check pass; all app pages load headless. See FINAL_REPORT.md.

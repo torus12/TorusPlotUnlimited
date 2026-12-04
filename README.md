@@ -30,9 +30,43 @@ change how a figure looks, never the numbers.
 
 ---
 
-## Install on Windows (about 10 minutes, once)
+## TorusPlot Studio for Windows (desktop app, recommended)
 
-You do not need to know how to code.
+A normal Windows program: its own window, Start-menu entry and `.tplot` file association.
+No Python, no browser tab, nothing else to install on Windows 11.
+
+1. Run **`TorusPlot-Setup-0.2.0-x64.exe`** (about 71 MB). It installs for your Windows account
+   only, without administrator rights (an all-users install is offered).
+2. Windows may show **"Windows protected your PC"** because this build is **not code-signed**:
+   click **More info**, then **Run anyway**. Compare the file's SHA-256 checksum with
+   `SHA256SUMS.txt` if you want to be sure it is the file that was built.
+3. Start **TorusPlot Studio** from the Start menu (or double-click a `.tplot` project).
+
+No installer rights? Use **`TorusPlot-Portable-0.2.0-x64.zip`**: unzip anywhere (also a USB
+stick) and run `TorusPlot.exe`; settings and autosaves stay in the folder.
+
+Requirements: Windows 10 (1809 or later) or Windows 11, 64-bit, and the Microsoft Edge
+**WebView2 runtime**, which Windows 11 includes; Setup tells you if a Windows 10 PC lacks it.
+About 225 MB of disk space. Your settings and projects are kept when you upgrade or uninstall.
+
+![TorusPlot Studio: home screen](docs/images/desktop_home.png)
+
+![TorusPlot Studio: a figure with statistics brackets from a one-way ANOVA](docs/images/desktop_studio.png)
+
+<!-- dev-only:start -->
+The installer and portable zip are built into `dist\desktop\` by `python tools/build_desktop.py`
+and are not stored in git: share them via a GitHub Release, a shared drive or a USB stick.
+Building and testing: [docs/desktop/RELEASE.md](docs/desktop/RELEASE.md). WebView2 details:
+[docs/desktop/WEBVIEW2.md](docs/desktop/WEBVIEW2.md). Desktop vs browser features:
+[docs/desktop/PARITY.md](docs/desktop/PARITY.md). Open items: [OUTSTANDING.md](OUTSTANDING.md).
+<!-- dev-only:end -->
+
+---
+
+## Python install: the browser app (Windows, macOS, Linux; about 10 minutes, once)
+
+The original browser-based app stays available as a fallback. You do not need to know how
+to code.
 
 1. **Install Python** (free). Go to <https://www.python.org/downloads/windows/>, download
    the latest **64-bit Windows installer** (Python 3.11 or newer), run it, and on the first
