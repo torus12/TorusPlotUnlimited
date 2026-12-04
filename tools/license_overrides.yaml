@@ -34,6 +34,15 @@ packages:
       Pillow's license text is the historical PIL permission notice. SPDX now labels it
       MIT-CMU; older Pillow releases labelled the same text HPND. It is a permissive
       license (use, copy, modify, distribute for any purpose with the notice retained).
+  clr-loader:
+    license_reported: "UNKNOWN"
+    verified_license: "MIT"
+    source_url: "https://github.com/pythonnet/clr-loader/blob/master/LICENSE"
+    verified_on: "2026-12-04"
+    reason: >
+      Desktop app only (requirements-desktop.txt: pywebview -> pythonnet -> clr_loader). Its
+      metadata has no license field, but the wheel's own dist-info/licenses/LICENSE is the MIT
+      license (Copyright (c) 2019-2026 Benedikt Reinartz), matching the repository.
 
 # Packages pinned in requirements-lock.txt that are only installed on other platforms, so
 # their metadata cannot be read on every machine. License verified from PyPI metadata.
@@ -139,3 +148,45 @@ bundled_review:
       NOTICE.txt (all permissive).
     source_url: "https://github.com/apache/arrow/blob/main/LICENSE.txt"
     verified_on: "2026-11-13"
+  pyinstaller:
+    finding: >
+      Build tool for the Windows desktop app, not a runtime dependency. Its COPYING.txt is
+      GPL-2.0-or-later with the Bootloader Exception, which gives "unlimited permission to link
+      or embed compiled bootloader and related files into combinations with other programs,
+      and to distribute those combinations without any restriction coming from the use of
+      those files"; the run-time hooks are Apache-2.0. Only the bootloader, its loader
+      modules and run-time hooks are embedded in TorusPlot.exe, unmodified; the GPL-licensed
+      build machinery is not shipped. See build_tools below and DECISIONS.md D-044.
+    source_url: "https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt"
+    verified_on: "2026-12-04"
+  pyinstaller-hooks-contrib:
+    finding: >
+      Build tool for the Windows desktop app. Its LICENSE puts the build-time hooks under
+      GPL-2.0-or-later (they run only on the build machine and are not shipped) and the
+      run-time hooks under Apache-2.0; only run-time hooks (for pythonnet) are embedded in
+      the app, unmodified. See build_tools below and DECISIONS.md D-044.
+    source_url: "https://github.com/pyinstaller/pyinstaller-hooks-contrib/blob/master/LICENSE"
+    verified_on: "2026-12-04"
+
+# Build tools whose files end up inside the frozen desktop app (TorusPlot.exe) although the
+# tools themselves are not runtime dependencies. Checked by tools/check_licenses.py: the
+# installed package must still report `license_reported`.
+build_tools:
+  pyinstaller:
+    license_reported: "GPLv2-or-later with a special exception which allows to use PyInstaller to build and distribute non-free programs (including commercial ones)"
+    shipped: >
+      Only the bootloader and its loader modules (PyInstaller/loader), under the Bootloader
+      Exception ("unlimited permission to link or embed compiled bootloader and related files
+      into combinations with other programs, and to distribute those combinations"), and the
+      run-time hooks / fake-modules, which are Apache-2.0. Unmodified. PyInstaller's
+      COPYING.txt is copied into the app's licenses folder.
+    source_url: "https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt"
+    verified_on: "2026-12-04"
+  pyinstaller-hooks-contrib:
+    license_reported: ""
+    shipped: >
+      Only run-time hooks (e.g. for pythonnet/clr), which the package's LICENSE states are
+      Apache-2.0; the build-time hooks (GPL-2.0-or-later) are not shipped. LICENSE copied into
+      the app's licenses folder.
+    source_url: "https://github.com/pyinstaller/pyinstaller-hooks-contrib/blob/master/LICENSE"
+    verified_on: "2026-12-04"

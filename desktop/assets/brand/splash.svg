@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#4F8FFF" stop-opacity="0.22"/><stop offset="1" stop-color="#101218" stop-opacity="0"/></radialGradient>
+    <linearGradient id="r" x1="0.08" y1="0.18" x2="0.92" y2="0.82"><stop offset="0" stop-color="#54E8D4"/><stop offset="0.5" stop-color="#4F8FFF"/><stop offset="1" stop-color="#BD79FF"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="#101218"/>
+  <rect width="640" height="360" fill="url(#glow)"/>
+  <g transform="translate(272 92) scale(1.5)">
+    <ellipse cx="32" cy="32.5" rx="24" ry="15.6" transform="rotate(-30 32 32.5)" fill="none" stroke="url(#r)" stroke-width="8.5"/>
+    <polyline points="15,45 25.5,37 35,27.5 47.5,21.5" fill="none" stroke="#F5F6F8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#F5F6F8"><circle cx="15" cy="45" r="3.2"/><circle cx="25.5" cy="37" r="3.2"/><circle cx="35" cy="27.5" r="3.2"/><circle cx="47.5" cy="21.5" r="3.2"/></g>
+  </g>
+  <text x="320" y="250" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="34" font-weight="700" fill="#F5F6F8" letter-spacing="-0.6">TorusPlot<tspan font-weight="400" fill="#7DDECF"> Studio</tspan></text>
+  <text x="320" y="282" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13" fill="#A1A7B5">Scientific figures and validated statistics, on your own computer</text>
+</svg>

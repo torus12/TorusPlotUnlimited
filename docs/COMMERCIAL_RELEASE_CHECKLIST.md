@@ -57,8 +57,26 @@ Independent audit result: no copied code was found against the ten reference pro
 
 ## Additional duties if you ship a frozen installer (PyInstaller, MSIX, .app ...)
 
-Today the launcher downloads dependencies from PyPI onto the customer's computer, so
-TorusPlot does not distribute them. A frozen installer *does* distribute them. Then:
+The Python launcher downloads dependencies from PyPI onto the customer's computer, so
+TorusPlot does not distribute them. A frozen installer *does* distribute them, and since
+0.2.0 TorusPlot Studio for Windows is exactly that (PyInstaller + Inno Setup).
+
+**Status for the Windows desktop app 0.2.0** (DECISIONS.md D-043 to D-045, D-048):
+
+- Done: every bundled file is traced to its package and the build fails on anything
+  unreviewed (`tools/bundle_licenses.py`); all license texts, the Python license, the
+  WebView2 SDK notice and the React/npm notices ship in the app's `licenses\` folder; the
+  license gate covers `requirements-desktop.txt` and the embedded PyInstaller files.
+- Done: the Windows x64 NumPy/SciPy wheels were inspected; they contain OpenBLAS and the GCC
+  runtime under the GCC Runtime Library Exception and **no** LGPL `libquadmath`. Each DLL
+  stays a separate file.
+- Done: the Streamlit stack (including `pyarrow` and Streamlit's JavaScript bundle) is
+  excluded from the desktop app. `certifi` (MPL-2.0, CA bundle for the optional AI providers)
+  ships unmodified with its license; its source is at https://github.com/certifi/python-certifi.
+- Open: the EULA wording (reverse-engineering clause), code signing, and counsel review of
+  the bundle inventory (`licenses\bundle-inventory.json`).
+
+General duties for any frozen build:
 
 - Include every dependency's license text (about 80 packages; each wheel's `*.dist-info`
   has them) and the NOTICE files of Apache-2.0 packages.

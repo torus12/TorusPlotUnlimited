@@ -1,0 +1,32 @@
+# Exact versions used to build and verify TorusPlot Studio 0.2.0 for Windows x64
+# (CPython 3.11.9, 64-bit). Install AFTER the hash-locked core file, in a separate command
+# (pip refuses to mix hashed and unhashed requirements in one call):
+#
+#   pip install -r requirements-lock.txt
+#   pip install -r requirements-desktop-lock.txt
+#
+# Taken from the environment that produced the verified installer (2026-12-04). Unlike
+# requirements-lock.txt this file has NO --hash entries yet: generating them needs network
+# access to PyPI, which the build session did not use (see OUTSTANDING.md). Until then, the
+# reproducible record of what shipped is the app's licenses/bundle-inventory.json.
+
+# --- desktop runtime (frozen into the app; license-checked by tools/check_licenses.py) ---
+pywebview==6.2.1
+pythonnet==3.2.1 ; sys_platform == "win32"
+clr-loader==0.3.1 ; sys_platform == "win32"
+cffi==2.1.1 ; sys_platform == "win32"
+pycparser==3.12 ; sys_platform == "win32"
+proxy-tools==0.1.0
+bottle==0.13.5
+typing-extensions==4.16.0
+
+# --- build tools (only exception-covered PyInstaller files are embedded in the app) ---
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+altgraph==0.17.5
+pefile==2024.8.26 ; sys_platform == "win32"
+pywin32-ctypes==0.2.3 ; sys_platform == "win32"
+packaging==26.3
+setuptools==65.5.0
+
+# Interface build (desktop/ui): Node.js packages are locked by desktop/ui/package-lock.json.

@@ -1,0 +1,8 @@
+# Build tools for the Windows desktop installer (tools/build_desktop.py). Not part of the app.
+#
+# PyInstaller is GPL-2.0-or-later WITH a bootloader exception: the exception allows the
+# bootloader that starts TorusPlot.exe to be distributed with a program under any license.
+# Its runtime hooks (also copied into the app) are Apache-2.0. Recorded under `build_tools`
+# in tools/license_overrides.yaml and checked by tools/check_licenses.py.
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
