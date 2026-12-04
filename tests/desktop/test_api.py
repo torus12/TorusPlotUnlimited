@@ -181,6 +181,50 @@ def test_replacing_a_table_needs_confirmation_and_marks_results_stale(api):
     assert rid in api.project.results  # results are append-only: kept, flagged, never deleted
 
 
+@pytest.mark.parametrize(("text", "kind"), [
+    ("Control\tDrug A\n1.2\t2.5\n1.4\t2.7\n1.1\t2.4\n", "column"),
+    ("Dose\tResponse\n1\t5\n2\t9\n4\t14\n8\t20\n", "xy"),
+])
+def test_paste_without_a_type_detects_it(api, text, kind):
+    """The interface's default "Detect automatically" sends kind=None (PR #1 review)."""
+    out = ok(api, "data.paste", text=text, name="Auto", kind=None)["table"]
+    assert out["kind"] == kind and out["detected_kind"] == kind
+    assert ok(api, "data.paste", text=text, name="Explicit", kind="column")["table"].get("detected_kind") is None
+
+
+def test_import_without_a_type_detects_it(api, dialogs, tmp_path):
+    csv = tmp_path / "dose response.csv"
+    csv.write_text("Dose,Response\n1,5\n2,9\n4,14\n8,20\n", encoding="utf-8")
+    dialogs.open = str(csv)
+    out = ok(api, "data.import", kind=None)["table"]
+    assert out["kind"] == "xy" and out["detected_kind"] == "xy"
+    bad = tmp_path / "broken.xlsx"
+    bad.write_bytes(b"not a workbook")
+    dialogs.open = str(bad)
+    assert "Choose a table type" in err(api, "data.import", {"kind": None})["message"]
+
+
+def test_previews_follow_figure_and_table_changes(api):
+    """A cached composition or figure preview is re-rendered once its inputs change (PR #1 review)."""
+    with_figure(api)
+    ok(api, "compose.create", name="Fig. 1", figures=["Figure 1"])
+    before = ok(api, "compose.get", name="Fig. 1")["svg"]
+    assert ok(api, "compose.get", name="Fig. 1")["svg"] == before  # cached while nothing changes
+    ok(api, "figure.restyle", name="Figure 1", changes={"title": "Changed title"})
+    after_restyle = ok(api, "compose.get", name="Fig. 1")["svg"]
+    assert after_restyle != before
+    spec = ok(api, "figure.get", name="Figure 1")["spec"]
+    ok(api, "figure.update", name="Figure 1", spec={**spec, "title": "Edited again"})
+    assert ok(api, "compose.get", name="Fig. 1")["svg"] != after_restyle
+
+    ok(api, "data.paste", text="A\tB\n1\t4\n2\t5\n3\t6\n", name="T", kind="column")
+    ok(api, "figure.create", name="From T", table="T", plot_type="bar")
+    old = ok(api, "figure.get", name="From T")["svg"]
+    assert ok(api, "figure.get", name="From T")["svg"] == old
+    ok(api, "data.paste", text="A\tB\n10\t40\n20\t50\n30\t60\n", name="T", kind="column", confirm_replace=True)
+    assert ok(api, "figure.get", name="From T")["svg"] != old
+
+
 def test_reference_integrity_guards(api):
     table, _ = with_figure(api)
     assert "Delete those figures first" in err(api, "data.delete", {"name": table})["message"]
@@ -249,6 +293,19 @@ def test_export_and_manuscript_package(api, dialogs, tmp_path):
         assert (folder / extra).is_file()
     prov = json.loads((folder / "provenance.json").read_text(encoding="utf-8"))
     assert prov["results"] and prov["audit_log"]
+
+
+def test_package_file_names_never_collide(api, dialogs, tmp_path):
+    """Names that sanitise to the same stem, or differ only in case, keep separate files (PR #1 review)."""
+    with_figure(api)
+    ok(api, "figure.duplicate", name="Figure 1", new_name="Figure_1")
+    ok(api, "figure.duplicate", name="Figure 1", new_name="figure 1")
+    dialogs.folder = str(tmp_path)
+    pkg = ok(api, "export.package", dpi=150)
+    svgs = sorted(p.name.lower() for p in (Path(pkg["folder"]) / "figures").glob("*.svg"))
+    assert len(svgs) == len(set(svgs)) == 3
+    assert A.unique_stems(["Figure A", "Figure_A", "figure a", "Figure_A_2"]) == {
+        "Figure A": "Figure_A", "Figure_A": "Figure_A_2", "figure a": "figure_a_3", "Figure_A_2": "Figure_A_2_2"}
 
 
 # --------------------------------------------------------------------------- autosave / recovery

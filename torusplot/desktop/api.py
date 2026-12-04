@@ -94,6 +94,22 @@ def rpc_methods() -> list[str]:
     return sorted(_RPC)
 
 
+def unique_stems(names: list[str]) -> dict[str, str]:
+    """A distinct file-name stem per name. Names that ``safe_stem`` maps to the same stem, or to
+    stems that differ only in case (one file on Windows), get ``_2``, ``_3``... in order."""
+    used: set[str] = set()
+    out: dict[str, str] = {}
+    for name in names:
+        base = stem = safe_stem(name)
+        n = 2
+        while stem.lower() in used:
+            stem = f"{base}_{n}"
+            n += 1
+        used.add(stem.lower())
+        out[name] = stem
+    return out
+
+
 # --------------------------------------------------------------------------- session
 class DesktopSession(TorusSession):
     """``TorusSession`` whose previews are in-memory, sanitised SVG (no files written)."""
@@ -109,9 +125,32 @@ class DesktopSession(TorusSession):
 
     def _preview(self, name: str, fig: Any, warnings: list[str]) -> dict[str, Any]:
         out = figure_svg(fig, self.next_prefix())
+        self.invalidate_figures([name])
         self._svgs[name] = out
         w, h = fig.get_size_inches()
         return {"svg": out["svg"], "size_pt": [round(w * 72, 2), round(h * 72, 2)]}
+
+    def invalidate_figures(self, names: list[str]) -> None:
+        """Drop the cached previews of these figures and of every composition that shows one of
+        them as a panel, so the next preview renders the current specs and data."""
+        targets = set(names)
+        for name in targets:
+            self._svgs.pop(name, None)
+        for cname in list(self.project.compositions):
+            try:
+                panels = self._composition(cname).panels
+            except Exception:  # noqa: BLE001 - an unreadable composition is simply re-rendered
+                self._svgs.pop(cname, None)
+                continue
+            if any(p.figure in targets for p in panels):
+                self._svgs.pop(cname, None)
+
+    def load_table(self, name: str, **kwargs: Any) -> dict[str, Any]:
+        """Replacing a table also invalidates the previews of the figures drawn from it."""
+        out = super().load_table(name=name, **kwargs)
+        if out.get("replaced"):
+            self.invalidate_figures([f for f in self.project.figures if self._figure(f).data.table == name])
+        return out
 
     def reset(self, project: Project) -> None:
         self.project = project
@@ -568,8 +607,12 @@ class DesktopAPI:
             raise UserError("The pasted text is too large (20 MB limit); import the file instead.")
         if name in self.project.tables and not confirm_replace:
             raise UserError(f"A table named '{name}' already exists. Confirm to replace it (its results become stale).")
-        out = self.session.load_table(name=name, kind=kind or None, text=text, replicates=replicates)
-        self._log(f"pasted table '{name}' ({out.get('kind')})")
+        detected = not kind
+        kind = kind or self._detect_kind(text=text)
+        out = self.session.load_table(name=name, kind=kind, text=text, replicates=replicates)
+        if detected:
+            out["detected_kind"] = kind
+        self._log(f"pasted table '{name}' ({out.get('kind')}{', type detected automatically' if detected else ''})")
         return {"table": out, "state": self._state()}
 
     @rpc("data.import", mutates=True)
@@ -579,9 +622,30 @@ class DesktopAPI:
             return None
         path = Path(chosen)
         tname = name or self.project.unique_table_name(path.stem[:60] or "Table")
-        out = self.session.load_table(name=tname, kind=kind or None, path=str(path))
-        self._log(f"imported '{path.name}' as table '{tname}'")
+        detected = not kind
+        kind = kind or self._detect_kind(path=str(path))
+        out = self.session.load_table(name=tname, kind=kind, path=str(path))
+        if detected:
+            out["detected_kind"] = kind
+        self._log(f"imported '{path.name}' as table '{tname}'"
+                  f"{f' (type detected automatically: {kind})' if detected else ''}")
         return {"table": out, "state": self._state()}
+
+    def _detect_kind(self, *, text: str | None = None, path: str | None = None) -> str:
+        """The interface's "Detect automatically": suggest a table type from the parsed data
+        (``guess_table_kind``); the user can re-import with an explicit type."""
+        from ..data import guess_table_kind, parse_pasted_text
+        from ..data.io import read_frame
+
+        try:
+            frame = parse_pasted_text(text) if text is not None else read_frame(
+                TorusSession._readable_table_file(path))
+        except (SessionError, UserError):
+            raise
+        except Exception as exc:  # noqa: BLE001 - unreadable data: ask for an explicit type
+            raise UserError(f"The table type could not be detected ({type(exc).__name__}: {exc}). "
+                            "Choose a table type and try again.") from exc
+        return guess_table_kind(frame)
 
     @rpc("data.table")
     def data_table(self, name: str, offset: int = 0, limit: int = 500) -> dict[str, Any]:
@@ -973,9 +1037,10 @@ class DesktopAPI:
         self.session.output_dir = folder
         files: list[dict[str, Any]] = []
         warnings: list[str] = []
-        for name in [*self.project.figures, *self.project.compositions]:
+        stems = unique_stems([*self.project.figures, *self.project.compositions])
+        for name, stem in stems.items():
             out = self.session.export_figure(name=name, formats=["svg", "pdf", "tiff"], dpi=int(dpi),
-                                             with_stats_report=False, filename=f"figures/{safe_stem(name)}")
+                                             with_stats_report=False, filename=f"figures/{stem}")
             files += out["files"]
             warnings += [f"{name}: {w}" for w in out.get("warnings", [])]
         report = self.session.get_stats_report()
