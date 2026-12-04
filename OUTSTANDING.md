@@ -20,7 +20,7 @@ Legend:
 | Hash-locked desktop requirements | `requirements-desktop-lock.txt` has exact versions but no `--hash` lines: generating hashes needs PyPI access, which was not used. | `uv pip compile requirements-desktop.txt requirements-desktop-build.txt -c requirements-lock.txt --generate-hashes --python-version 3.11 -o requirements-desktop-lock.txt` on a networked PC. |
 | EULA | The LICENSE reserves rights; selling needs a lawyer-written EULA (it must allow reverse engineering for debugging LGPL/GPL-exception components where those licenses require it). | Counsel. See `docs/COMMERCIAL_RELEASE_CHECKLIST.md`. |
 | Trademark clearance for "TorusPlot" and the logo | No search was done; nothing claims clearance. | Counsel / trademark search. |
-| CI builds of the installer | Building on GitHub-hosted Windows runners uses billable minutes, which were not authorised. The installer was built and tested on this PC only. | Approve minutes, or a self-hosted runner. |
+| CI builds of the installer | CI runs tests, lint and the license gate on Windows and Linux (green for this branch), but has no job that builds and smoke-tests the installer. The installer was built and tested on this PC only. | Add a Windows build job (free on standard runners while the repository is public), or a self-hosted runner. |
 
 ## Unverified
 

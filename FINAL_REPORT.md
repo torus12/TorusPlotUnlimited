@@ -17,7 +17,7 @@ Copyright (c) 2026 Torus Washington LLC. All rights reserved.
   second, clean PC (OUTSTANDING.md).
 - **Install on Windows:** run `TorusPlot-Setup-0.2.0-x64.exe` (section 0), or the browser
   fallback: double-click `run_torusplot.bat` (section 1).
-- **Tests:** 0.2.0: 2,233 tests, no failures (dev environment). 0.1.0: **2,069 passed, 0 failed** in a brand-new environment built from the lock file. CI on GitHub
+- **Tests:** 0.2.0: 2,233 tests, no failures (dev environment), and green in GitHub CI on Windows and Linux. 0.1.0: **2,069 passed, 0 failed** in a brand-new environment built from the lock file. CI on GitHub
   (Windows + Linux, Python 3.11 + 3.12) runs tests, lint and the license gate on every push.
 - **Audits:** two independent statistics reviews found 33 defects (none in the headline numbers
   checked against NIST and independent libraries; mostly edge cases, extreme scales,
@@ -123,9 +123,11 @@ packages. **Not code-signed** (no certificate exists), so SmartScreen will warn.
 - **Desktop lock file:** has no hashes yet.
 - **Parity gaps:** exclude/restore values, digitize, CVD preview, provider test.
 - **Image panels:** deferred.
-- **CI:** the installer was not built in CI (billable minutes not authorised). The 0.2.0
-  commits are on the local branch `desktop-studio-0.2.0` and were not pushed, so GitHub CI has
-  not run on them yet.
+- **CI:** the branch `desktop-studio-0.2.0` is pushed (not merged into `main`). GitHub CI ran
+  tests, lint and the license gate on it: all four jobs green at commit `d870029`. The
+  first run failed because of a new pip-licenses release and a test that matched its own
+  file; both fixed (D-050). CI does not build the installer (no Windows build job; the
+  installer was built and tested on this PC only).
 
 ---
 
@@ -212,6 +214,7 @@ Done = available in the app and tested. Partial = available with a stated limita
 | Check | Result |
 |---|---|
 | Full test suite, 0.2.0 with the desktop app (development `.venv`, Python 3.11.9, 2026-12-04) | **2,233 collected; run exited 0 with no failures or errors** (76 of them in `tests/desktop`) |
+| GitHub CI, branch `desktop-studio-0.2.0` at `d870029` (run 47413375139, 2026-12-04) | **all 4 jobs green**: Windows Python 3.11 and 3.12, 2,233 passed each; Linux Python 3.11 and 3.12, 2,232 passed + 1 skipped each; ruff, lock check and license gate pass on all four |
 | Full test suite, 0.1.0, fresh Python 3.11 environment from `requirements-optional-lock.txt` | **2,069 passed, 0 failed** |
 | Coverage, `torusplot/stats` | 98.0% (target 85%) |
 | Coverage, `torusplot/spec` | 99.6% (target 85%) |
@@ -309,7 +312,7 @@ Full report: `docs/audit/LICENSE_AUDIT_REPORT.md`. Release checklist:
 | Usage limit stopped two fix agents mid-way | Work resumed from the saved state; all fixes completed and verified | n/a |
 | WebView2 bootstrapper needs a download the owner must approve | Setup and app detect a missing runtime and explain it; bootstrapper bundled automatically once the file is supplied | D-045 |
 | Hash generation for the desktop lock needs PyPI access | Exact pins without hashes (`requirements-desktop-lock.txt`); `licenses\bundle-inventory.json` records what shipped | OUTSTANDING.md |
-| Installer builds in CI would use billable minutes | Built and install-tested on this PC only | OUTSTANDING.md |
+| No CI job builds the installer | Built and install-tested on this PC only | OUTSTANDING.md |
 | No code-signing certificate | Unsigned build, stated everywhere; signing steps in `docs/desktop/RELEASE.md` | D-043 |
 
 ---
